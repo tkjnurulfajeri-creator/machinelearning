@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teachable Machine - p5.js & ml5.js</title>
+  
+  <!-- Memuat library p5.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <!-- Memuat library p5.dom.js (opsional di versi baru, tapi berguna untuk kompatibilitas) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/addons/p5.dom.min.js"></script>
+  <!-- Memuat library ml5.js (Versi 0.12.2 direkomendasikan untuk stabilitas Teachable Machine) -->
+  <script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #2c3e50;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      font-size: 1.5rem;
+      text-align: center;
+    }
+
+    p {
+      color: #bdc3c7;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+
+    /* Container untuk Canvas p5.js agar terpusat */
+    #canvas-container {
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      border-radius: 8px;
+      overflow: hidden;
+      line-height: 0; /* Menghilangkan gap di bawah canvas */
+    }
+
+    /* Indikator Loading */
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 24px;
+      font-weight: bold;
+      color: #3498db;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 20px 40px;
+      border-radius: 10px;
+      z-index: 10;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Deteksi Gambar Teachable Machine</h1>
+  <p>Pastikan Anda mengizinkan akses kamera.</p>
+  
+  <div id="loading">Memuat Model...</div>
+  <div id="canvas-container"></div>
+
+  <script>
+    // Link ke model Teachable Machine Anda
+    // PENTING: Harus diakhiri dengan slash (/) atau langsung ke model.json nanti
+    const URL_MODEL = 'https://teachablemachine.withgoogle.com/models/aSqVvLNXR/';
+
+    let classifier;
+    let video;
+    let flippedVideo;
+    let label = "Menunggu...";
+    let confidence = 0.0;
+
+    // Fungsi preload() dijalankan sebelum setup()
+    // Digunakan untuk memuat aset berat seperti model AI
+    function preload() {
+      classifier = ml5.imageClassifier(URL_MODEL + 'model.json');
+    }
+
+    function setup() {
+      // Membuat canvas di dalam div #canvas-container
+      let cnv = createCanvas(640, 480);
+      cnv.parent('canvas-container');
+
+      // Mengambil video dari webcam
+      video = createCapture(VIDEO);
+      video.size(640, 480);
+      video.hide(); // Menyembunyikan elemen video HTML asli (kita gambar di canvas)
+
+      // Membalik video (mirroring) agar terasa natural seperti cermin
+      flippedVideo = ml5.flipImage(video);
+
+      // Memulai klasifikasi
+      classifyVideo();
+      
+      // Menghilangkan loading text setelah setup selesai
+      select('#loading').style('display', 'none');
+    }
+
+    function draw() {
+      background(0);
+
+      // Gambar video yang sudah dibalik ke canvas
+      if (flippedVideo) {
+        image(flippedVideo, 0, 0, width, height);
+      }
+
+      // -- TAMPILAN ANTARMUKA (UI) --
+      
+      // Kotak latar belakang transparan untuk teks
+      fill(0, 0, 0, 150);
+      noStroke();
+      rect(0, height - 80, width, 80);
+
+      // Menampilkan Label Utama
+      fill(255);
+      textSize(32);
+      textAlign(CENTER);
+      textStyle(BOLD);
+      text(label, width / 2, height - 40);
+
+      // Menampilkan Tingkat Keyakinan (Confidence)
+      textSize(16);
+      textStyle(NORMAL);
+      fill(200, 200, 200);
+      let confPercent = floor(confidence * 100);
+      text(`Akurasi: ${confPercent}%`, width / 2, height - 15);
+    }
+
+    // Fungsi untuk memproses video secara terus menerus
+    function classifyVideo() {
+      // Membalik video frame saat ini sebelum dikirim ke AI
+      flippedVideo = ml5.flipImage(video);
+      
+      // Meminta classifier untuk menebak gambar
+      classifier.classify(flippedVideo, gotResult);
+    }
+
+    // Callback ketika AI selesai berpikir
+    function gotResult(error, results) {
+      if (error) {
+        console.error(error);
+        return;
+      }
+      
+      // Hasilnya adalah array, diurutkan dari yang paling mungkin (index 0)
+      label = results[0].label;
+      confidence = results[0].confidence;
+      
+      // Panggil classifyVideo lagi untuk membuat loop deteksi
+      classifyVideo();
+    }
+  </script>
+</body>
+</html>
